@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CabQuote Pro — Fare & Profit Calculator</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>
+tailwind.config={darkMode:'class',theme:{extend:{fontFamily:{sans:['Inter','sans-serif']},colors:{appBg:'#0B0F19',cardBg:'#131B2E',cardBorder:'#1E293B',inputBg:'#0E1525',amberAccent:'#F59E0B',emeraldProfit:'#10B981',redLoss:'#EF4444'}}}}
+</script>
+<style type="text/tailwindcss">
+@layer components{
+.card{@apply bg-cardBg rounded-2xl border border-cardBorder p-4 shadow-lg}
+.lbl{@apply block text-xs font-medium text-slate-400 mb-1}
+.inp{@apply w-full h-12 bg-inputBg border border-slate-700/80 focus:border-amber-500 rounded-xl px-3.5 text-sm text-white placeholder-slate-500 outline-none transition}
+.stp{@apply w-12 h-12 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold text-xl flex items-center justify-center border border-slate-700 transition}
+.hd{@apply text-sm font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2}
+.dot{@apply w-2 h-2 rounded-full}
+.ln{@apply flex items-start justify-between gap-3 py-2 border-t border-slate-800/80 first:border-0 first:pt-0}
+.b1{@apply h-12 px-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg shadow-amber-500/20}
+.b2{@apply h-12 px-3 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 active:scale-95 transition bg-slate-800 hover:bg-slate-700 text-white border border-slate-700}
+.stepbox{@apply flex items-center justify-between bg-inputBg/80 px-3.5 py-2 rounded-xl border border-slate-800}
+}
+*{-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+body{background:#070A11;color:#F8FAFC;font-family:'Inter',sans-serif;margin:0}
+input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield}
+.sheet-backdrop{transition:opacity .25s ease}
+.sheet-panel{transition:transform .3s cubic-bezier(.16,1,.3,1)}
+</style>
+</head>
+<body class="antialiased selection:bg-amber-500/30 selection:text-amber-200">
+<div id="app" class="min-h-screen max-w-[480px] mx-auto bg-appBg relative shadow-2xl border-x border-slate-800/60 pb-28">
+
+<header class="sticky top-0 z-30 bg-appBg/90 backdrop-blur-md border-b border-slate-800/80 px-4 h-16 flex items-center justify-between">
+  <div class="flex items-center gap-2.5">
+    <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-lg">🚗</div>
+    <div><h1 class="text-base font-bold tracking-tight text-white leading-none">CabQuote Pro</h1>
+    <p class="text-[11px] text-slate-400 mt-0.5 font-medium">Fare & Profit Estimator</p></div>
+  </div>
+  <div class="flex items-center gap-2">
+    <button id="resetTripBtn" type="button" class="h-11 px-3 rounded-xl bg-slate-800/70 hover:bg-slate-800 active:scale-95 text-slate-300 text-xs font-semibold border border-slate-700/60 transition">↺ Reset</button>
+    <button id="openSettingsBtn" type="button" aria-label="Open rates and costs settings" class="w-11 h-11 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 active:scale-95 text-amber-400 text-xl flex items-center justify-center border border-amber-500/30 transition">⚙</button>
+  </div>
+</header>
+
+<main class="px-4 pt-4 space-y-4">
+
+<section aria-label="Booking Type">
+  <div class="bg-cardBg p-1.5 rounded-2xl border border-cardBorder grid grid-cols-2 gap-1.5">
+    <button type="button" id="btnTypeRegular" onclick="setBookingType('regular')"><span>Regular Trip</span></button>
+    <button type="button" id="btnTypeGroom" onclick="setBookingType('groom')"><span>Groom (Dulha)</span>
+      <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-bold">+Extras</span></button>
+  </div>
+  <p id="groomHelperText" class="text-[11px] text-amber-400/90 mt-1.5 px-1">ⓘ Includes washing & special groom booking charges automatically.</p>
+</section>
+
+<section class="card space-y-4">
+  <div class="flex items-center justify-between">
+    <h2 class="hd"><span class="dot bg-amber-400"></span>Trip & Route Details</h2>
+    <span id="minKmBadge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full"></span>
+  </div>
+  <div class="space-y-3">
+    <div><label for="pickupInput" class="lbl">Pickup Location</label>
+      <input id="pickupInput" type="text" value="Gonda, Uttar Pradesh" placeholder="Enter pickup city/location" class="inp"></div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div><label for="dropInput" class="lbl">Drop (Venue / City)</label><input id="dropInput" type="text" placeholder="e.g. Lucknow" class="inp"></div>
+      <div><label for="viaInput" class="lbl">Via Stop <span class="text-slate-500">(Optional)</span></label><input id="viaInput" type="text" placeholder="e.g. Ayodhya" class="inp"></div>
+    </div>
+    <label class="flex items-center gap-2.5 text-sm text-slate-300"><input id="rtCheck" type="checkbox" checked class="w-5 h-5 accent-amber-500">Return trip (count up + down)</label>
+    <button type="button" id="getKmBtn" class="b2 w-full">Get km from pickup to drop</button>
+    <p id="kmMsg" class="text-[11px] text-slate-400"></p>
+  </div>
+  <div class="grid grid-cols-2 gap-3 pt-1">
+    <div><label for="tripKmInput" class="lbl">Total Trip KM <span class="text-[10px] text-slate-500">(Up+Down)</span></label>
+      <div class="relative"><input id="tripKmInput" type="number" inputmode="numeric" min="0" value="0" class="inp pr-10 text-base font-bold">
+      <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500">km</span></div></div>
+    <div><label for="tollsInput" class="lbl">Total Tolls & Parking</label>
+      <div class="relative"><span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">₹</span>
+      <input id="tollsInput" type="number" inputmode="numeric" min="0" value="0" class="inp pl-8 text-base font-bold"></div></div>
+  </div>
+  <div id="steppers" class="space-y-2.5 pt-2 border-t border-slate-800/80"></div>
+</section>
+
+<section class="card !p-0 overflow-hidden">
+  <button type="button" onclick="toggleCustomer()" class="w-full px-4 py-3.5 flex items-center justify-between text-left active:bg-slate-800/40 transition">
+    <span class="hd"><span class="dot bg-sky-400"></span>Customer Details <span class="text-[11px] text-slate-500 font-normal normal-case">(For WhatsApp)</span></span>
+    <span id="customerChevron" class="text-slate-400 transition-transform duration-200">▾</span>
+  </button>
+  <div id="customerFields" class="px-4 pb-4 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-800/60">
+    <div><label for="customerNameInput" class="lbl">Customer Name</label><input id="customerNameInput" type="text" placeholder="e.g. Rahul Verma" class="inp"></div>
+    <div><label for="customerPhoneInput" class="lbl">WhatsApp Number</label>
+      <div class="relative"><span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">+91</span>
+      <input id="customerPhoneInput" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit mobile" class="inp pl-11"></div></div>
+  </div>
+</section>
+
+<section id="billSection" class="card !border-amber-500/30 space-y-4 shadow-xl relative overflow-hidden">
+  <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-500"></div>
+  <div class="flex items-center justify-between pt-1">
+    <h2 class="text-base font-extrabold text-white tracking-tight">Customer Bill</h2>
+    <span id="billBookingTag" class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg"></span>
+  </div>
+  <div id="billLineItems" class="text-sm"></div>
+  <div class="bg-inputBg rounded-2xl p-4 border border-slate-800 flex items-center justify-between">
+    <div><div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total to Collect</div>
+    <div id="heroBillSubtext" class="text-[11px] text-slate-500 mt-0.5"></div></div>
+    <div id="heroTotalBill" class="text-3xl font-extrabold text-amber-400 tracking-tight"></div>
+  </div>
+  <div class="grid grid-cols-2 gap-3 pt-1">
+    <button type="button" onclick="copyQuote()" class="b2">Copy Quote</button>
+    <button type="button" onclick="sendWhatsApp()" class="b1">WhatsApp</button>
+  </div>
+</section>
+
+<section class="card space-y-4">
+  <div class="flex items-center justify-between">
+    <h2 class="hd !text-white !text-base !normal-case"><span class="dot bg-emeraldProfit"></span>Cost & Profit
+      <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">Private</span></h2>
+    <button type="button" id="privacyBtn" onclick="toggleProfit()" class="h-10 px-3 rounded-xl bg-slate-800/80 hover:bg-slate-800 active:scale-95 text-slate-300 text-xs font-semibold border border-slate-700/70 transition">Hide</button>
+  </div>
+  <div id="profitHidden" class="hidden py-6 px-4 rounded-xl bg-inputBg border border-dashed border-slate-700 text-center space-y-1">
+    <p class="text-sm font-semibold text-slate-300">Owner Profit Margins Hidden</p>
+    <p class="text-xs text-slate-500">Tap "Show" above when safe to view internal costs & profit.</p>
+  </div>
+  <div id="profitDetails" class="space-y-4">
+    <div id="costLineItems" class="text-sm"></div>
+    <div class="bg-inputBg rounded-2xl p-4 border border-slate-800 space-y-3">
+      <div class="flex items-center justify-between text-sm"><span class="text-slate-400 font-medium">Total Operating Cost</span><span id="totalCost" class="font-bold text-slate-200"></span></div>
+      <div class="pt-2.5 border-t border-slate-800 flex items-center justify-between">
+        <div><div class="text-xs font-bold uppercase tracking-wider text-slate-400">Net Profit</div><div id="targetLabel" class="text-[11px] text-slate-500 mt-0.5"></div></div>
+        <div id="netProfit" class="text-2xl font-extrabold tracking-tight"></div>
+      </div>
+      <div class="space-y-1.5 pt-1">
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden"><div id="profitBar" class="h-full rounded-full transition-all duration-300"></div></div>
+        <div id="profitStatus" class="text-xs font-semibold px-3 py-2 rounded-xl border"></div>
+      </div>
+      <div class="text-xs text-slate-400 pt-1">Price for exactly your target profit: <b id="recPrice" class="text-amber-400"></b> <span id="recRate"></span></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="fixed bottom-0 inset-x-0 z-30 flex justify-center pointer-events-none">
+  <div class="w-full max-w-[480px] bg-cardBg/95 backdrop-blur-lg border-t border-slate-800 px-4 py-2.5 flex items-center justify-between shadow-2xl pointer-events-auto">
+    <div class="flex items-center gap-4">
+      <div><div class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Customer Bill</div><div id="stickyBill" class="text-base font-extrabold text-amber-400 leading-tight"></div></div>
+      <div class="h-7 w-px bg-slate-800"></div>
+      <div><div class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Net Profit</div><div id="stickyProfit" class="text-base font-extrabold leading-tight"></div></div>
+    </div>
+    <button type="button" onclick="document.getElementById('billSection').scrollIntoView({behavior:'smooth',block:'center'})" class="h-11 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold text-xs shadow-md transition">View Bill ▾</button>
+  </div>
+</div>
+
+<div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+  <div class="bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-2xl border border-amber-500/40 flex items-center gap-2">
+    <span class="dot bg-emeraldProfit"></span><span id="toastMsg"></span></div>
+</div>
+
+<div id="settingsModal" class="fixed inset-0 z-50 hidden">
+  <div id="settingsBackdrop" onclick="closeSettings()" class="sheet-backdrop absolute inset-0 bg-black/75 opacity-0"></div>
+  <div class="absolute inset-x-0 bottom-0 flex justify-center pointer-events-none">
+    <div id="settingsPanel" class="sheet-panel w-full max-w-[480px] bg-cardBg border-t border-slate-700 rounded-t-3xl max-h-[88vh] flex flex-col pointer-events-auto translate-y-full shadow-2xl">
+      <div class="pt-3 pb-3 px-5 border-b border-slate-800 shrink-0">
+        <div class="w-10 h-1.5 bg-slate-700 rounded-full mx-auto mb-3"></div>
+        <div class="flex items-center justify-between">
+          <div><h2 class="text-lg font-extrabold text-white">Rates & Costs</h2><p class="text-xs text-slate-400">Saved on this device</p></div>
+          <button type="button" onclick="closeSettings()" aria-label="Close settings" class="w-10 h-10 rounded-xl bg-slate-800 text-slate-300 hover:text-white">✕</button>
+        </div>
+      </div>
+      <div id="setFields" class="p-5 overflow-y-auto space-y-5 flex-1"></div>
+      <div class="p-4 border-t border-slate-800 bg-appBg/80 flex items-center gap-3 shrink-0">
+        <button type="button" onclick="resetRates()" class="b2 text-xs">Reset Defaults</button>
+        <button type="button" onclick="saveSettings()" class="b1 flex-1">Save & Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+const $=i=>document.getElementById(i),inr=v=>'₹'+Math.round(v).toLocaleString('en-IN');
+const KEY='cabquote_pro_rates_v1',ORSKEY='cabquote_ors_key';
+const D={mileage:18,dieselPrice:90,driverPayPerDay:800,driverHaltAllowance:400,maintPerKm:3,emiPerDay:900,targetProfitPerDay:1500,ratePerKm:13,minKmPerDay:250,freeWaitingHours:2,waitingChargePerHr:150,nightHaltCustomerCharge:500,washingCharge:300,washingActualCost:100,extraBookingCharge:1500,extraBookingActualCost:1000};
+const G=[['Customer Billing Rates','text-amber-400',[['ratePerKm','Rate charged (₹/km)'],['minKmPerDay','Min billed km/day'],['freeWaitingHours','Free waiting hrs/day'],['waitingChargePerHr','Waiting charge (₹/hr)'],['nightHaltCustomerCharge','Night halt charge to customer (₹/night)',1]]],
+['Groom (Dulha) Booking Extras','text-amber-400',[['washingCharge','Washing charge (₹)'],['washingActualCost','Washing actual cost (₹)'],['extraBookingCharge','Extra booking charge (₹)'],['extraBookingActualCost','Extra actual cost (₹)']]],
+['Vehicle Operating Costs & Target','text-emeraldProfit',[['mileage','Real mileage (km/L)'],['dieselPrice','Diesel price (₹/L)'],['driverPayPerDay','Driver pay (₹/day)'],['driverHaltAllowance','Driver food/stay (₹/halt)'],['maintPerKm','Maint. & tyres (₹/km)'],['emiPerDay','EMI/Ins./Dep. (₹/day)'],['targetProfitPerDay','Target profit (₹/day)',1]]]];
+let rates=(()=>{try{return{...D,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){return{...D}}})();
+const T={type:'groom',tripKm:0,tolls:0,days:1,nightHalts:0,waitingHours:0,customerExpanded:true,profitHidden:false};
+let C={};
+
+$('steppers').innerHTML=[['days','Trip Days','daysSub'],['nightHalts','Night Halts','haltsSub'],['waitingHours','Total Waiting Hours','waitSub']].map(([f,t,s])=>
+`<div class="stepbox"><div><div class="text-sm font-semibold text-slate-200">${t}</div><div id="${s}" class="text-[11px] text-slate-400"></div></div>
+<div class="flex items-center gap-2"><button type="button" class="stp" aria-label="Decrease ${t}" onclick="step('${f}',-1)">−</button>
+<span id="${f}Value" class="w-8 text-center text-base font-extrabold ${f==='days'?'text-amber-400':'text-white'}">${T[f]}</span>
+<button type="button" class="stp" aria-label="Increase ${t}" onclick="step('${f}',1)">+</button></div></div>`).join('');
+
+$('setFields').innerHTML=G.map(([t,c,f])=>`<div class="space-y-3 pt-5 first:pt-0 border-t border-slate-800 first:border-0"><h3 class="text-xs font-bold uppercase tracking-wider ${c}">${t}</h3>
+<div class="grid grid-cols-2 gap-3">${f.map(([k,l,w])=>`<div class="${w?'col-span-2':''}"><label class="lbl">${l}</label><input id="set_${k}" type="number" inputmode="decimal" class="inp font-bold"></div>`).join('')}</div></div>`).join('')+
+`<div class="space-y-2 pt-5 border-t border-slate-800"><h3 class="text-xs font-bold uppercase tracking-wider text-sky-400">Distance Lookup (optional)</h3>
+<label class="lbl" for="set_orsKey">OpenRouteService API key (free, from account.heigit.org)</label>
+<input id="set_orsKey" type="password" autocomplete="off" class="inp"><p class="text-[11px] text-slate-500">Stored only in this browser. Optional: without it, the app tries the free OSRM server.</p></div>`;
+
+function toast(m){const t=$('toast');$('toastMsg').textContent=m;t.classList.replace('opacity-0','opacity-100');clearTimeout(window._tt);window._tt=setTimeout(()=>t.classList.replace('opacity-100','opacity-0'),2400)}
+
+function setBookingType(type){
+ T.type=type;const g=type==='groom',base='h-12 rounded-xl text-sm flex items-center justify-center gap-2 transition-all duration-200 ',on='font-bold bg-amber-500 text-slate-950 shadow-md',off='font-semibold text-slate-400 hover:text-white';
+ $('btnTypeGroom').className=base+(g?on:off);$('btnTypeRegular').className=base+(g?off:on);
+ $('groomHelperText').classList.toggle('hidden',!g);
+ $('billBookingTag').textContent=g?'Groom (Dulha)':'Regular Trip';
+ $('billBookingTag').className='text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg border '+(g?'bg-amber-500/15 text-amber-400 border-amber-500/30':'bg-slate-800 text-slate-300 border-slate-700');
+ recalc();
+}
+function step(f,d){
+ T[f]=Math.max(f==='days'?1:0,T[f]+d);$(f+'Value').textContent=T[f];
+ if(f==='days'){T.nightHalts=T.days-1;$('nightHaltsValue').textContent=T.nightHalts}
+ recalc();
+}
+function toggleCustomer(){T.customerExpanded=!T.customerExpanded;$('customerFields').classList.toggle('hidden',!T.customerExpanded);$('customerChevron').style.transform=T.customerExpanded?'':'rotate(-90deg)'}
+function toggleProfit(){
+ T.profitHidden=!T.profitHidden;$('profitHidden').classList.toggle('hidden',!T.profitHidden);$('profitDetails').classList.toggle('hidden',T.profitHidden);
+ $('privacyBtn').textContent=T.profitHidden?'Show':'Hide';recalc();
+}
+function resetTrip(){
+ Object.assign(T,{tripKm:0,tolls:0,days:1,nightHalts:0,waitingHours:0});
+ $('pickupInput').value='Gonda, Uttar Pradesh';['dropInput','viaInput','customerNameInput','customerPhoneInput'].forEach(i=>$(i).value='');
+ $('tripKmInput').value=0;$('tollsInput').value=0;['days','nightHalts','waitingHours'].forEach(f=>$(f+'Value').textContent=T[f]);
+ $('kmMsg').textContent='';recalc();toast('Trip inputs reset');
+}
+
+function recalc(){
+ const g=T.type==='groom',km=Math.max(0,+T.tripKm||0),tolls=Math.max(0,+T.tolls||0),days=T.days,nights=T.nightHalts;
+ const minTotal=days*rates.minKmPerDay,minApplied=km<minTotal,billedKm=Math.max(km,minTotal),distCharge=billedKm*rates.ratePerKm;
+ const waitHrs=Math.max(0,T.waitingHours-days*rates.freeWaitingHours),waitCharge=waitHrs*rates.waitingChargePerHr;
+ const nightCharge=nights*rates.nightHaltCustomerCharge,wash=g?rates.washingCharge:0,extra=g?rates.extraBookingCharge:0;
+ const total=distCharge+tolls+waitCharge+nightCharge+wash+extra;
+ const diesel=km/(rates.mileage>0?rates.mileage:1)*rates.dieselPrice,driver=days*rates.driverPayPerDay+nights*rates.driverHaltAllowance;
+ const maint=km*rates.maintPerKm,emi=days*rates.emiPerDay,washCost=g?rates.washingActualCost:0,extraCost=g?rates.extraBookingActualCost:0;
+ const cost=diesel+driver+maint+emi+washCost+extraCost+tolls,profit=total-cost,tp=days*rates.targetProfitPerDay;
+ const rec=Math.ceil((cost+tp)/50)*50,recRate=billedKm?(rec-(total-distCharge))/billedKm:0;
+ C={days,km,billedKm,minApplied,distCharge,tolls,waitHrs,waitCharge,nights,nightCharge,wash,extra,total,diesel,driver,maint,emi,washCost,extraCost,cost,profit,tp,diff:profit-tp,rec,recRate};
+ paint();
+}
+const ln=(a,b,sub='',cls='text-white')=>`<div class="ln"><span class="text-slate-300">${a}${sub?`<small class="block text-[11px] text-amber-400/90">${sub}</small>`:''}</span><b class="${cls}">${b}</b></div>`;
+function paint(){
+ const c=C,g=T.type==='groom';
+ $('minKmBadge').textContent=c.minApplied?`Min ${rates.minKmPerDay} km/day active`:`Actual ${c.km} km billed`;
+ $('minKmBadge').className='text-[11px] font-semibold px-2.5 py-1 rounded-full border '+(c.minApplied?'bg-amber-500/15 text-amber-300 border-amber-500/30':'bg-emerald-500/15 text-emerald-300 border-emerald-500/30');
+ $('daysSub').textContent=`Min ${c.days*rates.minKmPerDay} km (${c.days}d × ${rates.minKmPerDay})`;
+ $('haltsSub').textContent=`${inr(rates.nightHaltCustomerCharge)}/night customer charge`;
+ $('waitSub').textContent=`First ${c.days*rates.freeWaitingHours} hrs free (${inr(rates.waitingChargePerHr)}/hr after)`;
+ $('billLineItems').innerHTML=ln(`Distance (${c.billedKm} km × ${inr(rates.ratePerKm)}/km)`,inr(c.distCharge),c.minApplied?`Minimum ${rates.minKmPerDay} km/day rule applied`:'')+
+  (c.tolls?ln('Tolls & Parking',inr(c.tolls)):'')+(c.waitCharge?ln(`Extra Waiting (${c.waitHrs} hrs × ${inr(rates.waitingChargePerHr)})`,inr(c.waitCharge)):'')+
+  (c.nightCharge?ln(`Night Halt (${c.nights} × ${inr(rates.nightHaltCustomerCharge)})`,inr(c.nightCharge)):'')+
+  (g?ln('Car Washing',inr(c.wash))+ln('Groom (Dulha) Special Booking',inr(c.extra)):'');
+ $('heroTotalBill').textContent=inr(c.total);
+ $('heroBillSubtext').textContent=c.tolls===0?'Tolls & parking extra as actuals':'Includes entered tolls & charges';
+ $('costLineItems').innerHTML=ln(`Diesel (${c.km} km @ ${rates.mileage} km/L)`,inr(c.diesel),'','text-slate-200')+
+  ln(`Driver Pay & Halt Food (${c.days}d${c.nights?`, ${c.nights} halt`:''})`,inr(c.driver),'','text-slate-200')+
+  ln(`Maintenance & Tyres (${c.km} km × ${inr(rates.maintPerKm)})`,inr(c.maint),'','text-slate-200')+
+  ln(`EMI, Insurance & Depreciation (${c.days}d)`,inr(c.emi),'','text-slate-200')+
+  (c.tolls?ln('Tolls & Parking (you pay, customer reimburses)',inr(c.tolls),'','text-slate-200'):'')+
+  (g?ln('Washing Actual Cost',inr(c.washCost),'','text-slate-200')+ln('Groom Booking Actual Expense',inr(c.extraCost),'','text-slate-200'):'');
+ $('totalCost').textContent=inr(c.cost);$('netProfit').textContent=inr(c.profit);
+ $('targetLabel').textContent=`Target: ${inr(c.tp)} (${c.days} day${c.days>1?'s':''})`;
+ $('recPrice').textContent=inr(c.rec);$('recRate').textContent=`(about ₹${c.recRate.toFixed(1)}/km with the same extras)`;
+ const ratio=c.tp>0?Math.max(0,Math.min(100,c.profit/c.tp*100)):100;$('profitBar').style.width=ratio+'%';
+ let col,msg,box;
+ if(c.profit<0){col='redLoss';box='bg-red-500/15 border-red-500/30 text-red-400';msg=`Loss alert: you are losing ${inr(-c.profit)} on this trip!`}
+ else if(c.diff<0){col='amber-400';box='bg-amber-500/15 border-amber-500/30 text-amber-300';msg=`Profitable, but ${inr(-c.diff)} below your target.`}
+ else{col='emeraldProfit';box='bg-emerald-500/10 border-emerald-500/25 text-emerald-400';msg=`You are ${inr(c.diff)} above your target. Good deal!`}
+ $('netProfit').className=`text-2xl font-extrabold tracking-tight text-${col}`;
+ $('profitBar').className=`h-full rounded-full transition-all duration-300 bg-${col}`;
+ $('profitStatus').className='text-xs font-semibold px-3 py-2 rounded-xl border '+box;$('profitStatus').textContent=msg;
+ $('stickyBill').textContent=inr(c.total);
+ $('stickyProfit').textContent=T.profitHidden?'••••':inr(c.profit);
+ $('stickyProfit').className=`text-base font-extrabold leading-tight text-${col}`;
+}
+
+function quote(){
+ const c=C,nm=$('customerNameInput').value.trim(),p=$('pickupInput').value.trim()||'Pickup',d=$('dropInput').value.trim()||'Destination',v=$('viaInput').value.trim(),g=T.type==='groom';
+ const L=['*CAB FARE QUOTATION*'];if(nm)L.push(`Customer: *${nm}*`);
+ L.push(`Booking Type: ${g?'Groom (Dulha) Special Booking':'Outstation / Regular Cab Booking'}`,`Route: *${p}* ➔ *${d}*${v?` (Via ${v})`:''}`,
+  `Duration: ${c.days} Day${c.days>1?'s':''}${c.nights?` (${c.nights} Night Halt${c.nights>1?'s':''})`:''}`,'------------------------------',
+  `• Distance (${c.billedKm} km @ ${inr(rates.ratePerKm)}/km): *${inr(c.distCharge)}*`);
+ if(c.minApplied)L.push(`  _(Includes min ${rates.minKmPerDay} km/day billing)_`);
+ if(c.tolls)L.push(`• Tolls & Parking: *${inr(c.tolls)}*`);
+ if(c.waitCharge)L.push(`• Extra Waiting (${c.waitHrs} hrs): *${inr(c.waitCharge)}*`);
+ if(c.nightCharge)L.push(`• Night Halt (${c.nights} night${c.nights>1?'s':''}): *${inr(c.nightCharge)}*`);
+ if(g)L.push(`• Car Washing: *${inr(c.wash)}*`,`• Groom Special Package: *${inr(c.extra)}*`);
+ L.push('------------------------------',`*TOTAL AMOUNT: ${inr(c.total)}*`);
+ if(!c.tolls)L.push('_Note: State tax, toll & parking extra as per actual receipt._');
+ return L.join('\n');
+}
+async function copyQuote(){
+ const t=quote();
+ try{await navigator.clipboard.writeText(t);toast('Formatted quote copied!')}
+ catch(e){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;left:-9999px';document.body.appendChild(a);a.select();
+  try{document.execCommand('copy');toast('Formatted quote copied!')}catch(x){toast('Could not copy text')}a.remove()}
+}
+function sendWhatsApp(){
+ const ph=$('customerPhoneInput').value.replace(/\D/g,'');
+ window.open(`https://wa.me/${ph.length===10?'91'+ph:ph}?text=${encodeURIComponent(quote())}`,'_blank','noopener,noreferrer');
+}
+
+async function geo(q){
+ const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q='+encodeURIComponent(q));
+ const j=await r.json();if(!j[0])throw new Error('Place not found: '+q);return[+j[0].lon,+j[0].lat];
+}
+async function routeKm(co,key){
+ const errs=[];
+ if(key){try{
+  const res=await fetch('https://api.heigit.org/openrouteservice/v2/directions/driving-car',{method:'POST',headers:{'Content-Type':'application/json','Authorization':key},body:JSON.stringify({coordinates:co})});
+  const j=await res.json();if(!res.ok)throw new Error(j.error&&(j.error.message||j.error)||'status '+res.status);
+  const r=j.routes[0].summary;return{km:r.distance/1000,h:r.duration/3600,src:'OpenRouteService'};
+ }catch(e){errs.push('OpenRouteService: '+e.message)}}
+ try{
+  const res=await fetch('https://router.project-osrm.org/route/v1/driving/'+co.map(x=>x.join(',')).join(';')+'?overview=false');
+  const j=await res.json();if(j.code!=='Ok')throw new Error(j.message||j.code);
+  return{km:j.routes[0].distance/1000,h:j.routes[0].duration/3600,src:'OSRM'};
+ }catch(e){errs.push('OSRM: '+e.message)}
+ throw new Error(errs.join(' | '));
+}
+$('getKmBtn').onclick=async()=>{
+ const m=$('kmMsg'),key=localStorage.getItem(ORSKEY)||'',to=$('dropInput').value.trim(),via=$('viaInput').value.trim();
+ if(!to){m.textContent='Enter the drop location first.';return}
+ m.textContent='Getting distance...';
+ const co=[];
+ try{for(const p of [$('pickupInput').value.trim(),...(via?[via]:[]),to])co.push(await geo(p))}
+ catch(e){m.textContent=`Place search failed (${e.message}). Type the km by hand.`;return}
+ try{
+  const r=await routeKm(co,key),rt=$('rtCheck').checked;
+  T.tripKm=+(r.km*(rt?2:1)).toFixed(1);$('tripKmInput').value=T.tripKm;
+  m.textContent=`One way ${r.km.toFixed(1)} km, about ${r.h.toFixed(1)} hrs driving (${r.src})${rt?'. Doubled for return.':'.'} Check once against Google Maps.`;recalc();
+ }catch(e){m.textContent=`Route lookup failed (${e.message}). Type the km by hand.`}
+};
+
+function openSettings(){
+ for(const k in D)$('set_'+k).value=rates[k];
+ $('set_orsKey').value=localStorage.getItem(ORSKEY)||'';
+ $('settingsModal').classList.remove('hidden');
+ requestAnimationFrame(()=>{$('settingsBackdrop').classList.replace('opacity-0','opacity-100');$('settingsPanel').classList.replace('translate-y-full','translate-y-0')});
+}
+function closeSettings(){
+ $('settingsBackdrop').classList.replace('opacity-100','opacity-0');$('settingsPanel').classList.replace('translate-y-0','translate-y-full');
+ setTimeout(()=>$('settingsModal').classList.add('hidden'),280);
+}
+function saveSettings(){
+ for(const k in D){const v=parseFloat($('set_'+k).value);rates[k]=isNaN(v)||v<0?D[k]:v}
+ rates.mileage=Math.max(1,rates.mileage);
+ try{localStorage.setItem(KEY,JSON.stringify(rates));localStorage.setItem(ORSKEY,$('set_orsKey').value.trim())}catch(e){}
+ recalc();closeSettings();toast('Rates & costs saved on device');
+}
+function resetRates(){
+ rates={...D};for(const k in D)$('set_'+k).value=D[k];
+ try{localStorage.setItem(KEY,JSON.stringify(rates))}catch(e){}recalc();toast('Default rates restored');
+}
+
+window.addEventListener('DOMContentLoaded',()=>{
+ $('tripKmInput').addEventListener('input',e=>{T.tripKm=parseFloat(e.target.value)||0;recalc()});
+ $('tollsInput').addEventListener('input',e=>{T.tolls=parseFloat(e.target.value)||0;recalc()});
+ $('openSettingsBtn').addEventListener('click',openSettings);$('resetTripBtn').addEventListener('click',resetTrip);
+ setBookingType('groom');
+});
+</script>
+</body>
+</html>
